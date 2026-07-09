@@ -1,0 +1,10 @@
+servers:
+  filesystem:
+    allowed_methods:
+      - read_file
+      - write_file
+      - run_command
+  git:
+    allowed_methods:
+      - commit
+      - checkout

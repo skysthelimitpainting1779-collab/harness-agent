@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# .husky/pre-push
+# Blocks any push that would violate harness architectural constraints.
+set -euo pipefail
+
+echo "[pre-push] Running harness gate test suite..."
+
+pytest \
+  tests/test_hook_ordering.py \
+  tests/test_trace_completeness.py \
+  tests/test_diff_application.py \
+  tests/test_regression_gate.py \
+  tests/test_cost_gate.py \
+  tests/test_telemetry_purity.py \
+  tests/test_schema_drift.py \
+  tests/test_three_way_merge.py \
+  tests/test_mcp_allowlist.py \
+  -x -q 2>&1
+
+echo "[pre-push] Scanning for secrets..."
+
+# Block AWS keys
+if git diff --cached | grep -E 'AKIA[0-9A-Z]{16}' -q 2>/dev/null; then
+  echo "ERROR: AWS key pattern detected in staged changes. Aborting."
+  exit 1
+fi
+
+# Block Anthropic API keys
+if git diff --cached | grep -E 'sk-ant-[a-zA-Z0-9\-]{40,}' -q 2>/dev/null; then
+  echo "ERROR: Anthropic API key detected in staged changes. Aborting."
+  exit 1
+fi
+
+# Block Turso auth tokens
+if git diff --cached | grep -E 'eyJ[A-Za-z0-9+/]{30,}' -q 2>/dev/null; then
+  echo "WARN: Possible JWT/token in staged changes. Review required."
+  # Non-fatal — may be test fixture data
+fi
+
+# Verify no verifier imports llm.py
+echo "[pre-push] Verifying telemetry purity..."
+if grep -r "from harness.llm" evaluation/verifiers/ 2>/dev/null | grep -v "^Binary"; then
+  echo "ERROR: Verifier module imports harness.llm. Telemetry purity violated."
+  exit 1
+fi
+
+# Verify no direct SQLite writes for raw telemetry
+if grep -r "execution_traces\|INSERT.*tool_calls" harness/*.py 2>/dev/null \
+   | grep -v "mcp_tool_log\|test_\|schema.sql\|# allowed"; then
+  echo "ERROR: Raw telemetry table write detected outside Entire.io flow."
+  exit 1
+fi
+
+echo "[pre-push] All checks passed."
+exit 0
