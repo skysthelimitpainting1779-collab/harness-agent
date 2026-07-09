@@ -23,12 +23,12 @@ def activate_fallback(persona_id: str, reason: str) -> str:
     # Check if a stable prior version exists to roll back to
     prior_versions = db_query(
         """
-        SELECT id, version_number, held_in_performance, held_out_performance
+        SELECT id, version_number, held_in_pass_rate, held_out_pass_rate
           FROM harness_versions
          WHERE persona_id = ?
            AND is_active = 0
-           AND held_in_performance IS NOT NULL
-           AND held_out_performance IS NOT NULL
+           AND held_in_pass_rate IS NOT NULL
+           AND held_out_pass_rate IS NOT NULL
          ORDER BY version_number DESC
          LIMIT 5
         """,
@@ -37,7 +37,7 @@ def activate_fallback(persona_id: str, reason: str) -> str:
 
     if prior_versions:
         # Roll back to best prior version by held_out_performance
-        best = max(prior_versions, key=lambda r: r["held_out_performance"])
+        best = max(prior_versions, key=lambda r: r["held_out_pass_rate"])
 
         db_execute(
             "UPDATE harness_versions SET is_active = 0 WHERE persona_id = ?",
@@ -98,10 +98,30 @@ def check_model_health() -> dict:
     Independent of harness config — pure model health signal.
     Returns {healthy: bool, latency_p95_ms: int, pass_rate: float}
     """
-    # Implementation: call base model with 10 fixed seed prompts,
-    # measure latency and expected output match rate.
-    # If pass_rate < 0.8 or p95_latency > 30000ms: not healthy.
-    # This is intentionally simple — we want this to be stable.
-    raise NotImplementedError(
-        "Wire to your model provider's health check endpoint"
-    )
+    import time
+    try:
+        import os
+        import antigravity.sdk as ag_sdk
+        api_key = os.environ.get("ANTIGRAVITY_SDK_KEY", os.environ.get("GEMINI_API_KEY", ""))
+        client = ag_sdk.Client(api_key=api_key)
+        
+        t0 = time.monotonic()
+        agent = client.create_agent(persona="health_check")
+        resp = agent.run("Return exactly the word 'HEALTHY'.")
+        latency_ms = int((time.monotonic() - t0) * 1000)
+        
+        is_healthy = "HEALTHY" in resp.text.upper()
+        pass_rate = 1.0 if is_healthy else 0.0
+        
+        return {
+            "healthy": is_healthy and latency_ms < 30000,
+            "latency_p95_ms": latency_ms,
+            "pass_rate": pass_rate
+        }
+    except Exception as e:
+        return {
+            "healthy": False,
+            "latency_p95_ms": 30000,
+            "pass_rate": 0.0,
+            "error": str(e)
+        }

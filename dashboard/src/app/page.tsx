@@ -1,41 +1,29 @@
-"use client";
-
-import { Renderer } from '@json-render/react';
-import { catalog, registry } from '../catalog';
+'use client';
 import { useEffect, useState } from 'react';
+import { Renderer, StateProvider, VisibilityProvider } from '@json-render/react';
+import { registry } from '../../registry';
 
 export default function Home() {
-  const [metricsSpec, setMetricsSpec] = useState<any>(null);
+  const [spec, setSpec] = useState(null);
 
   useEffect(() => {
-    fetch('/api/metrics')
-      .then(r => r.json())
-      .then(data => {
-        if (!data.error) {
-          setMetricsSpec({
-            root: 'root',
-            elements: {
-              root: { type: 'Container', props: {}, children: ['h', 'm1', 'm2', 'm3'] },
-              h: { type: 'Heading', props: { text: 'System Metrics' } },
-              m1: { type: 'MetricsCard', props: { title: 'Personas', value: String(data.personas), trend: 'up' } },
-              m2: { type: 'MetricsCard', props: { title: 'MCP Logs', value: String(data.mcpLogs), trend: 'neutral' } },
-              m3: { type: 'MetricsCard', props: { title: 'Circuit Breakers', value: String(data.circuitBreakers), trend: 'down' } },
-            }
-          });
-        }
-      });
+    fetch('/api/harness')
+      .then(res => res.json())
+      .then(data => setSpec(data))
+      .catch(err => console.error("Failed to load harness spec", err));
   }, []);
 
+  if (!spec) return <div className="p-10 font-mono text-gray-500">Loading Harness Control Plane...</div>;
+
   return (
-    <div className="flex flex-col w-full max-w-2xl py-24 mx-auto stretch">
-      <h1 className="text-3xl font-bold mb-4">Harness Agent Control Plane</h1>
-      <p className="mb-8 text-gray-500">UI powered by @json-render/react</p>
-      
-      {metricsSpec && (
-        <div className="mb-8 p-6 bg-gray-50 border rounded-lg shadow">
-          <Renderer spec={metricsSpec} registry={registry as any} />
-        </div>
-      )}
-    </div>
+    <main className="min-h-screen bg-black text-white p-12">
+      <div className="max-w-6xl mx-auto border border-gray-800 p-8 rounded-lg shadow-2xl">
+        <StateProvider initialState={{}}>
+          <VisibilityProvider>
+            <Renderer spec={spec} registry={registry} />
+          </VisibilityProvider>
+        </StateProvider>
+      </div>
+    </main>
   );
 }

@@ -3,7 +3,6 @@ import json
 import os
 import tempfile
 
-
 def run_isolated_synthesis(evidence: dict, k: int = 5) -> list[dict]:
     """
     Spawns synthesis in a child process with:
@@ -20,23 +19,23 @@ def run_isolated_synthesis(evidence: dict, k: int = 5) -> list[dict]:
             json.dump(evidence, f)
 
         cmd = [
-            "python3", "-c",
+            "python", "-c",
             f"""
 import json, sys
-sys.path.insert(0, "{os.getcwd()}")
+sys.path.insert(0, "{os.getcwd().replace('\\', '\\\\')}")
 from harness.llm import suggest_harness_edits
-with open("{evidence_path}") as f:
+with open("{evidence_path.replace('\\', '\\\\')}") as f:
     ev = json.load(f)
 proposals = suggest_harness_edits(ev, k={k})
-with open("{output_path}", "w") as out:
+with open("{output_path.replace('\\', '\\\\')}", "w") as out:
     json.dump(proposals, out)
-""",
+"""
         ]
 
         env = {
             "HARNESS_SYNTH_MODE": "1",
-            "ANTHROPIC_API_KEY": os.environ["ANTHROPIC_API_KEY"],
-            "PATH": "/usr/bin:/bin",
+            "ANTHROPIC_API_KEY": os.environ.get("ANTHROPIC_API_KEY", ""),
+            "PATH": os.environ.get("PATH", ""),
             # Explicitly no TURSO_URL — synthesis cannot write to meta-DB
         }
 

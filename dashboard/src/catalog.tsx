@@ -17,6 +17,19 @@ export const catalog = defineCatalog(schema, {
         trend: z.string()
       })
     },
+    MemoryCard: {
+      props: z.object({
+        persona: z.string(),
+        type: z.string(),
+        content: z.string()
+      })
+    },
+    EventCard: {
+      props: z.object({
+        event: z.string(),
+        payload: z.string()
+      })
+    },
     Container: {
       props: z.object({})
     }
@@ -38,6 +51,21 @@ export const registry = defineRegistry(catalog, {
         <div className={`flex items-center justify-center w-12 h-12 rounded-full shadow-inner ${trend === 'up' ? 'bg-green-100 text-green-600' : trend === 'down' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-600'}`}>
           {trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→'}
         </div>
+      </div>
+    ),
+    MemoryCard: ({ props: { persona, type, content } }: any) => (
+      <div className="p-4 mb-4 border border-blue-200 rounded-lg bg-blue-50">
+        <div className="flex justify-between items-center mb-2">
+          <span className="font-bold text-blue-800">{persona}</span>
+          <span className="px-2 py-1 text-xs font-semibold text-blue-600 bg-blue-100 rounded-full">{type}</span>
+        </div>
+        <p className="text-sm text-gray-700 italic">"{content}"</p>
+      </div>
+    ),
+    EventCard: ({ props: { event, payload } }: any) => (
+      <div className="p-4 mb-4 border border-purple-200 rounded-lg bg-purple-50">
+        <h4 className="font-bold text-purple-800 mb-1">{event}</h4>
+        <pre className="text-xs text-purple-600 overflow-x-auto">{payload}</pre>
       </div>
     ),
     Container: ({ props: { children } }: any) => (

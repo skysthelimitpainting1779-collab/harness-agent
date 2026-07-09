@@ -2,7 +2,6 @@ import subprocess
 import json
 import os
 
-
 def open_signed_proposal_pr(
     proposal_id: str,
     persona_id: str,

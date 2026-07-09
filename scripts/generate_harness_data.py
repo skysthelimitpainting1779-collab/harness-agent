@@ -6,7 +6,7 @@ import time
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from harness.circuit_breaker import check_circuit_breakers, CircuitBreakerConfig, CircuitBreakerTripped, record_tokens_burned
-from harness.adapters.mcp_host import mcp_host
+from harness.adapters.mcp_host import MCPHost
 from harness.db import get_connection
 
 def generate_data():
@@ -21,6 +21,7 @@ def generate_data():
     conn.commit()
 
     # Create fake MCP host dispatch
+    mcp_host = MCPHost()
     def fake_dispatch(server: str, method: str, args: dict):
         return {"content": "hello world"}
     mcp_host._dispatch = fake_dispatch

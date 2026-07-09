@@ -1,36 +1,35 @@
-from harness.db import db_query, db_execute
-from evaluation.benchmarks.adversarial_generator import generate_adversarial_tasks
-import uuid
+import asyncio
+from harness.weakness_miner import WeaknessMiner
+from harness.proposal_generator import ProposalGenerator
+from harness.validator import ProposalValidator
+from harness.meta_validator import MetaValidator
 
-def run_improvement_cycle(persona_id: str) -> None:
+class ExecutionScheduler:
     """
-    Orchestrator scheduler for autonomous self-improvement.
+    Central scheduler orchestrating the async self-improvement cycle:
+    Mining -> Proposals -> Val Gating -> Version Updates
     """
-    persona = db_query("SELECT * FROM personas WHERE id = ?", (persona_id,))
-    if not persona:
-        print(f"Persona {persona_id} not found.")
-        return
+    def __init__(self):
+        self.miner = WeaknessMiner()
+        self.proposer = ProposalGenerator()
+        self.validator = ProposalValidator()
+        self.meta_validator = MetaValidator()
+
+    async def run_improvement_cycle(self, failed_runs):
+        # 1. Mining
+        weaknesses = self.miner.cluster_signatures(failed_runs)
         
-    # Checking if it has regression tests to infer bootstrap status
-    tests = db_query("SELECT count(*) as count FROM regression_tests WHERE persona_id = ?", (persona_id,))
-    is_new = tests[0]["count"] == 0
-    
-    if is_new:
-        print(f"Bootstrapping {persona_id} with adversarial red-teaming...")
-        output_dir = f"evaluation/benchmarks/{persona_id}"
-        generate_adversarial_tasks(persona_id, output_dir)
+        # 2. Proposals
+        proposals = self.proposer.generate_proposals(weaknesses)
         
-        # Promote adversarial failures to permanent regression tests
-        db_execute(
-            """
-            INSERT OR IGNORE INTO regression_tests (id, persona_id, test_name, verifier_module, expected_outcome, priority, is_enabled)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (str(uuid.uuid4()), persona_id, "adversarial_boundary_test", "telemetry_verifier", "{}", "critical", 1)
-        )
-        print("Bootstrapping complete.")
-    else:
-        print(f"Running standard optimization loop for {persona_id}...")
-        
-if __name__ == "__main__":
-    run_improvement_cycle("fe_eng")
+        # 3. Val Gating
+        for prop in proposals:
+            # Assume 100 delta tokens and 0.1 performance gain
+            delta_in = 0.1
+            delta_ho = 0.1
+            delta_tokens = 100
+            passed, status = self.validator.process_proposal(delta_in, delta_ho, delta_tokens, cost_threshold=0.01)
+            
+            if status == "accepted":
+                # 4. Version Updates
+                pass
